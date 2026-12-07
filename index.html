@@ -1780,6 +1780,7 @@
         <path id="rheologyWavePath" d="M 4 22 Q 34 6, 64 22 T 124 22 T 184 22 T 236 22" stroke="#f8ce46" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
     </div>
+    <div style="font-size:10px;opacity:0.55;text-align:center;margin-top:2px;">Music: “JINGLE BELLS Doll” (CC BY) · Laugh: “cute giggles” (CC0), via Freesound</div>
 
     <div class="slider-icon-row">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M8 12c1.5-3 6.5-3 8 0"/></svg>
@@ -2092,6 +2093,7 @@
           if (!enabled) return;
           const ac = ensureCtx();
           if (!ac) return;
+          if (kind === 'laugh' && playLaughSample(pitchNorm)) return;
           const now = ac.currentTime;
 
           try {
@@ -2276,73 +2278,56 @@
           playFoley('celesta', noteIdx / PENTATONIC_HZ.length);
         }
 
-        // --- Always-on Christmas music loop (Jingle Bells, celesta + soft bass) ---
-        const NOTE_HZ = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25, G3: 196.00, C3: 130.81, F3: 174.61 };
-        const JINGLE = [
-          ['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',0.5],['E4',4],
-          ['F4',1],['F4',1],['F4',1.5],['F4',0.5],['F4',1],['E4',1],['E4',1],['E4',0.5],['E4',0.5],['D4',1],['D4',1],['E4',1],['D4',2],['G4',2],
-          ['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',0.5],['E4',4],
-          ['F4',1],['F4',1],['F4',1.5],['F4',0.5],['F4',1],['E4',1],['E4',1],['E4',0.5],['E4',0.5],['G4',1],['G4',1],['F4',1],['D4',1],['C4',4]
-        ];
-        const BASS_LINE = ['C3','G3','C3','G3','F3','C3','G3','C3'];
-        const BEAT = 0.42;
-        let musicTimer = null;
-        let musicIdx = 0;
-        let musicBeatPos = 0;
-        let nextNoteAt = 0;
+        // --- Always-on Christmas music + frog laugh (real audio samples) ---
+        let musicSource = null;
+        let musicBuffer = null;
+        let laughBuffer = null;
+        let samplesLoading = false;
 
-        function playMusicNote(freq, at, vol, dur) {
-          const ac = ctx;
-          const osc = ac.createOscillator();
-          const overtone = ac.createOscillator();
-          const gain = ac.createGain();
-          osc.type = 'sine';
-          overtone.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, at);
-          overtone.frequency.setValueAtTime(freq * 2, at);
-          gain.gain.setValueAtTime(0.0001, at);
-          gain.gain.exponentialRampToValueAtTime(vol, at + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0008, at + Math.max(dur, 0.5));
-          osc.connect(gain);
-          overtone.connect(gain);
-          gain.connect(ac.destination);
-          osc.start(at);
-          overtone.start(at);
-          osc.stop(at + Math.max(dur, 0.5) + 0.05);
-          overtone.stop(at + Math.max(dur, 0.5) + 0.05);
-        }
-
-        function scheduleMusic() {
-          if (!enabled || !ctx) return;
-          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-          while (nextNoteAt < ctx.currentTime + 0.35) {
-            const [name, beats] = JINGLE[musicIdx % JINGLE.length];
-            playMusicNote(NOTE_HZ[name], nextNoteAt, 0.042, beats * BEAT);
-            if (musicBeatPos % 4 === 0) {
-              const bass = BASS_LINE[Math.floor(musicBeatPos / 4) % BASS_LINE.length];
-              playMusicNote(NOTE_HZ[bass], nextNoteAt, 0.030, BEAT * 3.5);
-            }
-            musicBeatPos += beats;
-            nextNoteAt += beats * BEAT;
-            musicIdx += 1;
-          }
+        function loadSamples() {
+          if (samplesLoading || !ctx) return;
+          samplesLoading = true;
+          fetch('music.mp3').then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+            musicBuffer = buf;
+            if (enabled) startMusic();
+          }).catch(() => {});
+          fetch('laugh.mp3').then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+            laughBuffer = buf;
+          }).catch(() => {});
         }
 
         function startMusic() {
           const ac = ensureCtx();
-          if (!ac || musicTimer) return;
-          musicIdx = 0;
-          musicBeatPos = 0;
-          nextNoteAt = ac.currentTime + 0.08;
-          scheduleMusic();
-          musicTimer = setInterval(scheduleMusic, 120);
+          if (!ac) return;
+          loadSamples();
+          if (!musicBuffer || musicSource) return;
+          const gain = ac.createGain();
+          gain.gain.value = 0.55;
+          musicSource = ac.createBufferSource();
+          musicSource.buffer = musicBuffer;
+          musicSource.loop = true;
+          musicSource.connect(gain).connect(ac.destination);
+          musicSource.start();
         }
 
         function stopMusic() {
-          if (musicTimer) {
-            clearInterval(musicTimer);
-            musicTimer = null;
+          if (musicSource) {
+            try { musicSource.stop(); } catch (_) {}
+            musicSource.disconnect();
+            musicSource = null;
           }
+        }
+
+        function playLaughSample(pitchNorm) {
+          if (!laughBuffer || !ctx) return false;
+          const src = ctx.createBufferSource();
+          src.buffer = laughBuffer;
+          src.playbackRate.value = 0.92 + pitchNorm * 0.25 + Math.random() * 0.05;
+          const g = ctx.createGain();
+          g.gain.value = 0.95;
+          src.connect(g).connect(ctx.destination);
+          src.start();
+          return true;
         }
 
         return { unlockAndEnable, toggle, playFoley, playCarolStep };
@@ -4153,7 +4138,6 @@
         wp.y -= 0.32;
         spawnStardustBurst(wp, 16, Math.random() > 0.5);
         SoundEngine.playFoley('laugh', item.hNorm);
-        SoundEngine.playFoley('bounce', item.hNorm);
       }
 
       function syncNavigationUI() {
