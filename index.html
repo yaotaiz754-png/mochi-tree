@@ -2072,13 +2072,19 @@
             enabled = true;
             syncIcon();
           }
+          startMusic();
         }
 
         function toggle() {
           ensureCtx();
           enabled = !enabled;
           syncIcon();
-          if (enabled) playFoley('reveal');
+          if (enabled) {
+            playFoley('reveal');
+            startMusic();
+          } else {
+            stopMusic();
+          }
           return enabled;
         }
 
@@ -2180,6 +2186,55 @@
                 sub.stop(t0 + s.dur + 0.02);
                 trem.stop(t0 + s.dur + 0.02);
               });
+            } else if (kind === 'laugh') {
+              // Catchy frog giggle: accelerating "ha" pulses with pitch wobble + trailing ha~
+              const baseF = (430 + pitchNorm * 160) * (0.95 + Math.random() * 0.1);
+              const pulses = 6;
+              let t = now;
+              for (let i = 0; i < pulses; i++) {
+                const dur = 0.085 - i * 0.006;
+                const f = baseF * (1.12 - i * 0.07);
+                const osc = ac.createOscillator();
+                const sub = ac.createOscillator();
+                const bp = ac.createBiquadFilter();
+                const gain = ac.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(f * 1.18, t);
+                osc.frequency.exponentialRampToValueAtTime(f * 0.78, t + dur);
+                sub.type = 'square';
+                sub.frequency.setValueAtTime(f * 0.5, t);
+                bp.type = 'bandpass';
+                bp.frequency.setValueAtTime(950, t);
+                bp.frequency.exponentialRampToValueAtTime(620, t + dur);
+                bp.Q.value = 1.1;
+                gain.gain.setValueAtTime(0.0001, t);
+                gain.gain.exponentialRampToValueAtTime(0.17, t + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(bp);
+                sub.connect(bp);
+                bp.connect(gain).connect(ac.destination);
+                osc.start(t);
+                sub.start(t);
+                osc.stop(t + dur + 0.02);
+                sub.stop(t + dur + 0.02);
+                t += dur + 0.055 - i * 0.006;
+              }
+              const f2 = baseF * 0.72;
+              const osc2 = ac.createOscillator();
+              const bp2 = ac.createBiquadFilter();
+              const gain2 = ac.createGain();
+              osc2.type = 'sawtooth';
+              osc2.frequency.setValueAtTime(f2 * 1.15, t);
+              osc2.frequency.exponentialRampToValueAtTime(f2 * 0.6, t + 0.22);
+              bp2.type = 'bandpass';
+              bp2.frequency.setValueAtTime(800, t);
+              bp2.Q.value = 1.1;
+              gain2.gain.setValueAtTime(0.0001, t);
+              gain2.gain.exponentialRampToValueAtTime(0.13, t + 0.015);
+              gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+              osc2.connect(bp2).connect(gain2).connect(ac.destination);
+              osc2.start(t);
+              osc2.stop(t + 0.26);
             } else if (kind === 'celesta') {
               const idx = clamp(Math.floor(pitchNorm * PENTATONIC_HZ.length), 0, PENTATONIC_HZ.length - 1);
               const freq = PENTATONIC_HZ[idx];
@@ -2219,6 +2274,75 @@
           const noteIdx = CAROL_MELODY[carolCursor % CAROL_MELODY.length];
           carolCursor += 1;
           playFoley('celesta', noteIdx / PENTATONIC_HZ.length);
+        }
+
+        // --- Always-on Christmas music loop (Jingle Bells, celesta + soft bass) ---
+        const NOTE_HZ = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25, G3: 196.00, C3: 130.81, F3: 174.61 };
+        const JINGLE = [
+          ['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',0.5],['E4',4],
+          ['F4',1],['F4',1],['F4',1.5],['F4',0.5],['F4',1],['E4',1],['E4',1],['E4',0.5],['E4',0.5],['D4',1],['D4',1],['E4',1],['D4',2],['G4',2],
+          ['E4',1],['E4',1],['E4',2],['E4',1],['E4',1],['E4',2],['E4',1],['G4',1],['C4',1.5],['D4',0.5],['E4',4],
+          ['F4',1],['F4',1],['F4',1.5],['F4',0.5],['F4',1],['E4',1],['E4',1],['E4',0.5],['E4',0.5],['G4',1],['G4',1],['F4',1],['D4',1],['C4',4]
+        ];
+        const BASS_LINE = ['C3','G3','C3','G3','F3','C3','G3','C3'];
+        const BEAT = 0.42;
+        let musicTimer = null;
+        let musicIdx = 0;
+        let musicBeatPos = 0;
+        let nextNoteAt = 0;
+
+        function playMusicNote(freq, at, vol, dur) {
+          const ac = ctx;
+          const osc = ac.createOscillator();
+          const overtone = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          overtone.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, at);
+          overtone.frequency.setValueAtTime(freq * 2, at);
+          gain.gain.setValueAtTime(0.0001, at);
+          gain.gain.exponentialRampToValueAtTime(vol, at + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, at + Math.max(dur, 0.5));
+          osc.connect(gain);
+          overtone.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(at);
+          overtone.start(at);
+          osc.stop(at + Math.max(dur, 0.5) + 0.05);
+          overtone.stop(at + Math.max(dur, 0.5) + 0.05);
+        }
+
+        function scheduleMusic() {
+          if (!enabled || !ctx) return;
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          while (nextNoteAt < ctx.currentTime + 0.35) {
+            const [name, beats] = JINGLE[musicIdx % JINGLE.length];
+            playMusicNote(NOTE_HZ[name], nextNoteAt, 0.042, beats * BEAT);
+            if (musicBeatPos % 4 === 0) {
+              const bass = BASS_LINE[Math.floor(musicBeatPos / 4) % BASS_LINE.length];
+              playMusicNote(NOTE_HZ[bass], nextNoteAt, 0.030, BEAT * 3.5);
+            }
+            musicBeatPos += beats;
+            nextNoteAt += beats * BEAT;
+            musicIdx += 1;
+          }
+        }
+
+        function startMusic() {
+          const ac = ensureCtx();
+          if (!ac || musicTimer) return;
+          musicIdx = 0;
+          musicBeatPos = 0;
+          nextNoteAt = ac.currentTime + 0.08;
+          scheduleMusic();
+          musicTimer = setInterval(scheduleMusic, 120);
+        }
+
+        function stopMusic() {
+          if (musicTimer) {
+            clearInterval(musicTimer);
+            musicTimer = null;
+          }
         }
 
         return { unlockAndEnable, toggle, playFoley, playCarolStep };
@@ -4028,9 +4152,8 @@
         item.anchor.getWorldPosition(wp);
         wp.y -= 0.32;
         spawnStardustBurst(wp, 16, Math.random() > 0.5);
-        SoundEngine.playFoley('croak', item.hNorm);
+        SoundEngine.playFoley('laugh', item.hNorm);
         SoundEngine.playFoley('bounce', item.hNorm);
-        SoundEngine.playFoley('celesta', item.hNorm);
       }
 
       function syncNavigationUI() {
