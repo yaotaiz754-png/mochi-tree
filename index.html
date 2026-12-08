@@ -3942,6 +3942,48 @@
         { to: 'Winter Solstice', body: 'Every small light gathered in the dark shines for you.', from: '✦', paper: 'velvet' }
       ];
 
+
+      // ---------- 互通心愿后端（Supabase） ----------
+      const WISH_BACKEND = { url: 'https://tzuyrdizbcnzekwaceyg.supabase.co', anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR6dXlyZGl6YmNuemVrd2FjZXlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MzYzMTIsImV4cCI6MjExMjMxMjMxMn0.WMg-WN9bKGyHy5IYx37l8f7Zl8aMOdaD2z3Pb2VFas0' };
+      function wishBackendOn() { return WISH_BACKEND.url.indexOf('http') === 0 && !!WISH_BACKEND.anonKey; }
+      function wishHeaders(extra) {
+        return Object.assign({ apikey: WISH_BACKEND.anonKey, Authorization: 'Bearer ' + WISH_BACKEND.anonKey }, extra || {});
+      }
+      async function fetchSharedWishes() {
+        if (!wishBackendOn()) return [];
+        try {
+          const r = await fetch(WISH_BACKEND.url + '/rest/v1/wishes?select=id,to_text,body,from_text,paper,created_at&order=created_at.asc&limit=120', { headers: wishHeaders() });
+          if (!r.ok) return [];
+          const rows = await r.json();
+          return Array.isArray(rows) ? rows : [];
+        } catch (_) { return []; }
+      }
+      async function postSharedWish(d) {
+        if (!wishBackendOn()) return null;
+        try {
+          const r = await fetch(WISH_BACKEND.url + '/rest/v1/wishes', {
+            method: 'POST',
+            headers: wishHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+            body: JSON.stringify({ to_text: d.to || '♡', body: d.body || '✦', from_text: d.from || '—', paper: d.paper || 'custard' })
+          });
+          if (!r.ok) return null;
+          const rows = await r.json();
+          return (Array.isArray(rows) && rows[0]) ? rows[0] : null;
+        } catch (_) { return null; }
+      }
+      function wishKey(d) { return (d.to || '') + '|' + (d.body || '') + '|' + (d.from || ''); }
+      async function loadSharedWishes() {
+        const rows = await fetchSharedWishes();
+        if (!rows.length) return;
+        const existing = new Set(greetingCards3D.map((g) => wishKey(g.data)));
+        rows.slice(-80).forEach((row) => {
+          const d = { to: row.to_text, body: row.body, from: row.from_text, paper: row.paper, sharedId: row.id };
+          if (existing.has(wishKey(d))) return;
+          existing.add(wishKey(d));
+          create3DHangingGreetingCard(d);
+        });
+      }
+
       function loadUserCards() {
         try {
           const raw = localStorage.getItem('mochi_tree_cards_v2');
@@ -4001,6 +4043,7 @@
 
       CARD_TEMPLATES.forEach((tpl) => create3DHangingGreetingCard({ ...tpl }));
       loadUserCards().forEach((sc) => create3DHangingGreetingCard({ ...sc, userCreated: true }));
+      loadSharedWishes();
 
       // Falling Snow & Stardust Burst Pool
       const SNOW_COUNT = 820;
@@ -4987,6 +5030,7 @@
           userCreated: true
         });
         saveUserCards();
+        postSharedWish(entry.data).then((row) => { if (row) entry.data.sharedId = row.id; });
         cardToInput.value = '';
         cardBodyInput.value = '';
         cardFromInput.value = '';
