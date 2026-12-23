@@ -1,0 +1,10 @@
+name: rename-games
+on: push
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: 'if [ -f you-xi-xiao-kong-jian.html ]; then mv -f you-xi-xiao-kong-jian.html games.html; git config user.name github-actions; git config user.email github-actions@github.com; git add -A; git commit -m "Rename you-xi-xiao-kong-jian.html to games.html"; git push; fi'
