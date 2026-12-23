@@ -269,7 +269,7 @@ kbd{font-weight:700;line-height:1.15;font-family:inherit;font-size:11px;opacity:
 <main class="lobby-wrap" id="lobby">
   <div class="lobby-head">
     <h1>游戏小空间</h1>
-    <div class="lobby-head-actions"><div class="lobby-count">2 款游戏</div><button class="share-btn" type="button" data-share>分享</button></div>
+    <div class="lobby-head-actions"><div class="lobby-count">2 款游戏</div><button class="share-btn" type="button" data-share="all" aria-label="分享全部游戏">分享全部</button></div>
   </div>
   <p class="lobby-sub">点开就能玩，不用下载。</p>
 
@@ -313,7 +313,7 @@ kbd{font-weight:700;line-height:1.15;font-family:inherit;font-size:11px;opacity:
         <span>触摸 / 键盘</span>
         <span>带音乐和配音</span>
       </div>
-      <div class="card-actions"><button class="play-btn" id="openMiao" type="button">开始玩</button><button class="share-btn" type="button" data-share>分享</button></div>
+      <div class="card-actions"><button class="play-btn" id="openMiao" type="button">开始玩</button><button class="share-btn" type="button" data-share="miao" aria-label="分享喵了个锵">分享本款</button></div>
       <p class="game-note" id="miaoNote">iPhone 点“开始玩”，再点“开始演出”即可。</p>
     </div>
   </article>
@@ -332,7 +332,7 @@ kbd{font-weight:700;line-height:1.15;font-family:inherit;font-size:11px;opacity:
         <span>触摸 / 键盘 / 滑动</span>
         <span>可撤销</span>
       </div>
-      <div class="card-actions"><button class="play-btn" id="openSoko" type="button">开始玩</button><button class="share-btn" type="button" data-share>分享</button></div>
+      <div class="card-actions"><button class="play-btn" id="openSoko" type="button">开始玩</button><button class="share-btn" type="button" data-share="sokoban60" aria-label="分享推箱子60关">分享本款</button></div>
       <p class="game-note">iPhone 点“开始玩”即可，方向键或滑动推箱子。</p>
     </div>
   </article>
@@ -403,7 +403,7 @@ kbd{font-weight:700;line-height:1.15;font-family:inherit;font-size:11px;opacity:
     <div class="soko-top">
       <button class="soko-btn" id="sokoBack" type="button">‹ 返回</button>
       <h2>推箱子 · 超高难度</h2>
-      <button class="soko-btn" type="button" data-share>分享</button>
+      <button class="soko-btn" type="button" data-share="sokoban60" aria-label="分享推箱子60关">分享本款</button>
     </div>
     <div class="soko-stats">
       <span>第 <b id="sokoLevel">1</b> / 60 关</span>
@@ -4376,28 +4376,35 @@ void main() {
 
 <script>
 (function(){
-  var SHARE_URL="https://yaotaiz754-png.github.io/mochi-tree/games.html";
+  var SHARE_LINKS={
+    all:{url:"https://yaotaiz754-png.github.io/mochi-tree/games.html",msg:"已复制游戏小空间链接，发给朋友就能玩"},
+    miao:{url:"https://yaotaiz754-png.github.io/mochi-tree/games.html#miao",msg:"已复制《喵了个锵》链接，打开直达这款"},
+    sokoban60:{url:"https://yaotaiz754-png.github.io/mochi-tree/games.html#sokoban60",msg:"已复制推箱子链接，打开直达这款"}
+  };
   var toast=document.getElementById("shareToast"),toastTimer=null;
   function showToast(msg){
     toast.textContent=msg;toast.classList.add("show");
     clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove("show")},2600);
   }
-  function copyLink(){
-    function done(){showToast("已复制链接，发给朋友就能玩");}
+  function copyLink(kind){
+    var item=SHARE_LINKS[kind]||SHARE_LINKS.all;
+    function done(){showToast(item.msg);}
     function fallback(){
-      var ta=document.createElement("textarea");ta.value=SHARE_URL;
+      var ta=document.createElement("textarea");ta.value=item.url;
       ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
       ta.focus();ta.select();
       try{document.execCommand("copy");done();}
-      catch(e){showToast("复制失败，链接："+SHARE_URL);}
+      catch(e){showToast("复制失败，链接："+item.url);}
       document.body.removeChild(ta);
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(SHARE_URL).then(done,fallback);
+      navigator.clipboard.writeText(item.url).then(done,fallback);
     }else fallback();
   }
   var shareBtns=document.querySelectorAll("[data-share]");
-  for(var i=0;i<shareBtns.length;i++)shareBtns[i].addEventListener("click",copyLink);
+  for(var i=0;i<shareBtns.length;i++)(function(btn){
+    btn.addEventListener("click",function(){copyLink(btn.getAttribute("data-share"));});
+  })(shareBtns[i]);
 
   /* ===== 推箱子 60关 ===== */
   var LEVELS=[["###########", "#      .  #", "#  $ @$   #", "#    $  . #", "# # . ### #", "#  #    . #", "# $## $   #", "#  .      #", "###########"], ["###########", "#         #", "#   $   $ #", "#  $@$ ...#", "#   #   $ #", "#       # #", "#   ##    #", "#   #. .  #", "###########"], ["###########", "#         #", "# $ ###.###", "#  .    # #", "#  $  $   #", "# # . $   #", "#       $@#", "#  ..     #", "###########"], ["###########", "#         #", "#  $      #", "#  # ###. #", "# @#    ###", "# $#  $ # #", "#    $ .#*#", "#      .. #", "###########"], ["###########", "# .   $  .#", "# ##*#@$  #", "#  ####   #", "#  #   #  #", "#  # ###$ #", "#    .  $ #", "#    .    #", "###########"], ["###########", "#   . . $@#", "#   #######", "#  #    . #", "#  #    ###", "#  #.     #", "# $ #$$#  #", "#  .  $   #", "###########"], ["###########", "# $ . .   #", "# $       #", "#  ###### #", "#.##  #.#.#", "# ##  # # #", "#  $$   $@#", "#         #", "###########"], ["###########", "#.   $.   #", "#         #", "# #$ #    #", "#       $ #", "#  #.  $@ #", "# ##. $   #", "# ##.     #", "###########"], ["###########", "#   . .   #", "#    $  # #", "#.    $+  #", "# $       #", "#  # $ ####", "# $    ## #", "#     .   #", "###########"], ["###########", "#         #", "#    .    #", "#      $$ #", "#  ####@$ #", "#$## ..   #", "#. #  $ ###", "#     .   #", "###########"], ["###########", "#         #", "# #  $   .#", "#  $   $  #", "#  @$# *  #", "# #  #    #", "#.#  # .  #", "#   .#    #", "###########"], ["###########", "#  $ .    #", "#     @$  #", "# #####  .#", "#  ###    #", "# .  #$ $ #", "#   $     #", "#     .  .#", "###########"], ["###########", "#     .   #", "# $ $    .#", "#     $$  #", "# .. #@$  #", "# ## ###  #", "#    ###  #", "#    .    #", "###########"], ["###########", "#    @ .  #", "# #. $ .# #", "# ###  .$.#", "#      $  #", "#  ##     #", "# $ $     #", "#         #", "###########"], ["###########", "#         #", "# $    $@ #", "#  ###    #", "#  .. .   #", "#   $  ## #", "#   $$  # #", "#..     # #", "###########"], ["############", "#  . . ..  #", "#     $    #", "#  #$### $.#", "#       $  #", "#  @$      #", "#    $ ##  #", "# ###    . #", "#          #", "############"], ["############", "#          #", "#.        .#", "# #$$. $#  #", "#.  @   ####", "#.      #  #", "# ###  $   #", "# $ # $    #", "#.  #      #", "############"], ["############", "#    .     #", "# $### $ $ #", "#  #       #", "#  .$  #  .#", "#  # $ ##  #", "#.##   #   #", "#   $@.#   #", "#      # . #", "############"], ["############", "#          #", "# ###  $.# #", "#   $ $. #.#", "#  $       #", "#.#   ###  #", "#.##       #", "# ## $@$   #", "#.         #", "############"], ["############", "#          #", "#     $  . #", "# $     ## #", "# #     .  #", "# # #####. #", "#.#  ..$   #", "#  $  $@$  #", "#          #", "############"], ["############", "#          #", "# $  $@.$  #", "#          #", "# $   .#   #", "#   #.#    #", "# ###  $  .#", "#  $. ###  #", "#        . #", "############"], ["############", "#          #", "#. $     #.#", "#    $ ### #", "#          #", "#.##    $  #", "#  ##  $   #", "#   .*@ ## #", "# $       .#", "############"], ["############", "#  @       #", "#. $ $   # #", "#.     $   #", "#   ..  $  #", "#  #    #. #", "#  #   #####", "# $# $ .## #", "#       #  #", "############"], ["############", "#    ..    #", "# $ ### .@ #", "#   #    $ #", "# # #      #", "#.#$## $   #", "#    .  #$ #", "#     *    #", "#          #", "############"], ["############", "#    .   . #", "# $ $      #", "#      ### #", "# #    $ # #", "# #  $@  # #", "#. * ##    #", "#.   ####$.#", "#    ##    #", "############"], ["############", "#        . #", "#@$  $    .#", "#  ##   $  #", "#  #   ##  #", "#  .      .#", "# #  $$ $  #", "# #    .#  #", "# #    .#  #", "############"], ["############", "#         .#", "#  ###$  . #", "#  .       #", "# $   $    #", "# .$##@$   #", "#     $  ###", "#       ####", "# .       .#", "############"], ["############", "#.         #", "# $### . $ #", "#.         #", "# ###  $   #", "#          #", "# $ #$  #..#", "# $ #@  #  #", "#  .#      #", "############"], ["############", "#       $. #", "#   #$ ### #", "#.  #      #", "#  $    $  #", "#  $@  $   #", "#. ##  ..# #", "#          #", "#     .    #", "############"], ["############", "#   .      #", "#    $    .#", "#.      $  #", "#    $@$  .#", "#   ##  ####", "# #    $.# #", "#   $    # #", "# .      # #", "############"], ["############", "#          #", "#      $   #", "# ##.   $  #", "#..#       #", "# $$       #", "#  .  #  $@#", "#   ###  $ #", "#       . .#", "############"], ["############", "#          #", "# .#      .#", "# $ $ ## #.#", "# .  $   # #", "#   #   $  #", "#   #.#    #", "#. $# # $  #", "#  @       #", "############"], ["############", "#   . .    #", "# $ # #  $ #", "# # ###    #", "#    ##    #", "#    ##.$  #", "# #### $+$ #", "# $     #  #", "#       #..#", "############"], ["############", "#          #", "# #  $@   .#", "#.    ###  #", "#    #   $ #", "# # $ $   .#", "# .#   .#  #", "#    $$.## #", "#       #  #", "############"], ["############", "# .      * #", "# #       .#", "#$#  $  ####", "# #    $@  #", "#.#  $  #. #", "#.         #", "#      $   #", "#          #", "############"], ["#############", "# .         #", "#   $       #", "#.    ####. #", "#. .    #   #", "#  $.   #   #", "#     $     #", "# $   $  $$ #", "#    .    @ #", "#############"], ["#############", "#           #", "#   $   ..  #", "# $  #  .   #", "#    ###### #", "# $ $#  . $ #", "#   @    #. #", "#  $  .. #$ #", "#           #", "#############"], ["#############", "#    $  .   #", "#     ### # #", "#  $#    .  #", "#.    . # $ #", "#   $ .## # #", "#    .    # #", "# $ $ @$    #", "#     .     #", "#############"], ["#############", "#          .#", "#.   $@ $   #", "#  #  $$  $ #", "#   ##     .#", "#  $     #$ #", "#    .## #  #", "# .   ##    #", "#      # .. #", "#############"], ["#############", "#       ..  #", "#  $ ### $  #", "#    #@* .  #", "#    ###   .#", "#    .  $   #", "#   #  $  $ #", "# $ #       #", "#    .      #", "#############"], ["#############", "#      .    #", "# $    #. $ #", "# ## . #    #", "#      .    #", "#@$    . $  #", "#      .$$  #", "#    # #  $ #", "#    #  .   #", "#############"], ["#############", "#         . #", "#  # $ #  . #", "#       #$  #", "# $   $ # # #", "#   .   #.. #", "#   ## $ $  #", "# $      #  #", "# +     .   #", "#############"], ["#############", "# .    . .  #", "# ##  .   $ #", "#         . #", "#   $  $ $  #", "#  $@       #", "#      ###$ #", "#    #  .   #", "#    # $   .#", "#############"], ["#############", "#   .      .#", "#      $    #", "#  $@    $  #", "# .  .      #", "# # .##$   $#", "#     #  ## #", "# $ $ #   # #", "# .        .#", "#############"], ["#############", "#           #", "#     .   $ #", "# ###  . $  #", "#   ##  #   #", "# $ #  $.   #", "#   $  . ####", "#..@$  #  $ #", "#    . #    #", "#############"], ["#############", "#           #", "#  $    $   #", "# .         #", "#    .   ##.#", "# ######    #", "#  # .  $ $ #", "#  $@ $ $   #", "# .      . .#", "#############"], ["#############", "# ..        #", "# .#$ $     #", "#..     $ . #", "# @$  $   . #", "# #     $   #", "# #  $    # #", "#   #       #", "#   #       #", "#############"], ["#############", "#   .       #", "#@$  ###.   #", "# $##    $  #", "#   $ .   . #", "#    $  $  .#", "# ##  #   $ #", "# ##      . #", "#.##        #", "#############"], ["#############", "#   .       #", "#  # $#    .#", "#  #  $@    #", "#. # ##$   .#", "#   $    $  #", "# $   .   . #", "#    $  #   #", "#  .    #   #", "#############"], ["#############", "#     .   . #", "#  $  ## # .#", "#        #  #", "#   # $#$@  #", "#    $   $$ #", "#.     $ .  #", "#   .     ###", "#   .       #", "#############"], ["##############", "#        ..  #", "# #        $ #", "#   $        #", "# $$  .  ### #", "#    ###  #  #", "#      # $#  #", "#. $@. ## ####", "#  $  . # $ .#", "#       #.   #", "##############"], ["##############", "#..    .     #", "#. @$  $   # #", "#     #  * # #", "#   $        #", "# #  ## .. $ #", "#    ##      #", "# $  . $##   #", "#  ##      $ #", "#   #        #", "##############"], ["##############", "#.      .    #", "#   $@$  # # #", "#  $   $ #  .#", "#  .     .   #", "#    $       #", "#  $ $ #     #", "#      ##    #", "#       # $  #", "#   . . #  . #", "##############"], ["##############", "#            #", "#   ###   $$ #", "#    .       #", "# . @    ..  #", "#   $$     # #", "# $      # # #", "#    .     $ #", "#. $ .  ## $ #", "#     .      #", "##############"], ["##############", "#  ..        #", "#. ##    $   #", "# $   $    ###", "#  ##        #", "#. ##  ###$. #", "# .   #  #@$ #", "#         $ .#", "# . $ $      #", "#            #", "##############"], ["##############", "#     .      #", "#   #+$      #", "#   # . $ $  #", "#.#    $ $   #", "#  $ #.   $  #", "#    #       #", "#  # #  . #  #", "# .$ ##   #  #", "#     #    . #", "##############"], ["##############", "#       .  ..#", "#  $   . #   #", "#   $ $   $  #", "#            #", "#   .  #   ###", "#  # . ## $  #", "# ###     #  #", "#    $    $  #", "#..   $@     #", "##############"], ["##############", "#       .    #", "#  $#  $ $ . #", "#   #  ###   #", "# $       $ .#", "#     .# $   #", "#    . #     #", "#@$  . #   * #", "#    #    #  #", "#    .       #", "##############"], ["##############", "#        .   #", "#...      ####", "#     . $ #  #", "#     ##  $. #", "# $ $ #      #", "# @  #    $  #", "#   $#  $    #", "# $  #      .#", "#     .      #", "##############"], ["##############", "#            #", "# . .  $     #", "#   ### . .  #", "#         $  #", "# # #  $ ##  #", "# #$     .@  #", "# # # ### $  #", "#    $     * #", "#     $  . . #", "##############"]];
@@ -4503,6 +4510,33 @@ void main() {
     if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0);else move(0,dy>0?1:-1);
   },{passive:true});
   load(0);
+})();
+</script>
+<script>
+(function(){
+  var miaoRoot=document.getElementById("gameRoot"),sokoRoot=document.getElementById("sokoRoot");
+  function setHash(h){try{history.replaceState(null,"",h);}catch(e){}}
+  function backFromMiao(){var b=document.querySelector("[data-back-lobby]");if(b)b.click();}
+  function route(){
+    var h=window.location.hash;
+    if(h==="#miao"){
+      if(!sokoRoot.hidden)document.getElementById("sokoBack").click();
+      if(miaoRoot.hidden)document.getElementById("openMiao").click();
+    }else if(h==="#sokoban60"){
+      if(!miaoRoot.hidden)backFromMiao();
+      if(sokoRoot.hidden)document.getElementById("openSoko").click();
+    }else if(h===""||h==="#"){
+      if(!sokoRoot.hidden)document.getElementById("sokoBack").click();
+      if(!miaoRoot.hidden)backFromMiao();
+    }
+  }
+  document.getElementById("openMiao").addEventListener("click",function(){setHash("#miao");});
+  document.getElementById("openSoko").addEventListener("click",function(){setHash("#sokoban60");});
+  document.getElementById("sokoBack").addEventListener("click",function(){setHash("#");});
+  var backs=document.querySelectorAll("[data-back-lobby]");
+  for(var i=0;i<backs.length;i++)backs[i].addEventListener("click",function(){setHash("#");});
+  window.addEventListener("hashchange",route);
+  route();
 })();
 </script>
 </body>
